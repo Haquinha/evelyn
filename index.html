@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evelyn Studio</title>
+<style>
+:root{--bg:#140e1b;--card:#211829;--tx:#efe7f6;--ac:#a86bff;--rd:#e5484d;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;padding:10px;background:var(--bg);color:var(--tx);font:15px/1.4 Georgia,serif}
+canvas{display:block;margin:0 auto;max-width:100%;max-height:56vh;border-radius:10px;background:#000;touch-action:none}
+body.limpo canvas{max-height:68vh}
+#mini{margin-top:8px}
+.chip{padding:8px 10px;font-size:13px}
+#prog{font-size:13px;opacity:.8}
+button.ativa{background:var(--ac);color:#150b22}
+#cenas:empty{display:none}
+body.limpo .painel{display:none}
+.row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
+input[type=text]{flex:1;min-width:0}
+input[type=text],textarea{padding:12px;border-radius:10px;border:1px solid #3b2c4d;background:var(--card);color:var(--tx);font:inherit}
+textarea{width:100%;min-height:80px;margin-top:8px}
+button,select,input[type=number]{padding:12px 14px;border:0;border-radius:10px;background:var(--card);color:var(--tx);font:inherit}
+input[type=number]{width:90px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--ac)}
+button.on{background:var(--rd)}
+button.main{background:var(--ac);color:#150b22}
+details{margin-top:8px;background:#1a1222;border-radius:10px;padding:2px 12px 10px}
+summary{padding:10px 0;cursor:pointer}
+label{display:flex;gap:6px;align-items:center;font-size:13px}
+#log{margin-top:8px;max-height:18vh;overflow:auto;font-size:13px;opacity:.85}
+.pv{width:64px;height:64px;object-fit:contain;border-radius:8px;background:#000;border:1px solid #3b2c4d}
+.sub{font-size:12px;opacity:.7;margin:12px 0 0;text-transform:uppercase;letter-spacing:.08em}
+input[type=range]{max-width:140px}
+input[type=color]{padding:0;width:44px;height:36px;border:0;background:none}
+.abas{display:flex;gap:6px;overflow-x:auto;margin-top:10px;position:sticky;top:0;z-index:4;background:var(--bg);padding:6px 0}
+.abas button{white-space:nowrap;padding:10px 14px;font-size:14px}
+.aba{display:none}
+.aba.ativa{display:block}
+.dica{font-size:13px;opacity:.75;margin:8px 0 0}
+#alvo{margin-top:10px}
+#bLimpo{position:fixed;top:8px;right:8px;opacity:.55;z-index:5;padding:8px 10px;font-size:13px}
+</style>
+</head>
+<body>
+<button id="bLimpo">Modo limpo</button>
+<canvas id="cv" width="720" height="1280"></canvas>
+
+<div id="mini">
+  <div class="row" id="alvo">
+    <span style="font-size:13px;opacity:.8">Arrastar no vídeo:</span>
+    <button class="chip ativa" data-alvo="evelyn">Evelyn</button>
+    <button class="chip" data-alvo="fundo">Fundo</button>
+  </div>
+  <div class="row">
+    <button id="bRec">Gravar</button>
+    <button id="bMute">Mic ligado</button>
+    <button id="bMic">Falar com ela</button>
+    <button id="bPara">Parar fala</button>
+  </div>
+  <div class="row">
+    <input type="text" id="dir" placeholder="Direção secreta: ela obedece sem comentar" autocomplete="off">
+    <button class="main" id="bDir">Dirigir</button>
+  </div>
+  <div class="row">
+    <button id="bImg">Mostrar imagem</button>
+    <button id="bImgX">Tirar imagem</button>
+    <label><input type="checkbox" id="imo" class="s" checked> Ela vê</label>
+    <label><input type="checkbox" id="imv" class="s" checked> No vídeo</label>
+    <input type="file" id="imgf" accept="image/*" hidden>
+  </div>
+  <div class="row" id="cenas"></div>
+  <div class="row">
+    <button class="main" id="bProx">Próxima fala</button>
+    <button id="bIni">Do início</button>
+    <span id="prog"></span>
+  </div>
+</div>
+
+<div class="painel">
+  <nav class="abas">
+    <button data-aba="conversa">Conversa</button>
+    <button data-aba="evelyn">Evelyn</button>
+    <button data-aba="cenario">Cenário</button>
+    <button data-aba="legenda">Legenda</button>
+    <button data-aba="roteiro">Roteiro</button>
+    <button data-aba="cerebro">Cérebro</button>
+  </nav>
+
+  <section class="aba" data-aba="conversa">
+  <div class="row">
+      <input type="text" id="txt" placeholder="Escreva algo para ela" autocomplete="off">
+      <button class="main" id="bEnv">Enviar</button>
+    </div>
+    <div class="row">
+      <button id="bLer">Ela lê o texto</button>
+      <button id="bLimpa">Limpar conversa</button>
+    </div>
+
+  <details open><summary>Contexto do vídeo</summary>
+    <textarea id="ctx" class="s" placeholder="Tema e regras deste vídeo. Ex.: reação a uma tier list de filmes de terror. Ela é a jurada e julga cada filme, sem sair desse assunto."></textarea>
+  </details>
+
+  <details open><summary>Voz</summary>
+    <div class="row"><select id="voz" class="s">
+      <option value="pt-BR-FranciscaNeural">Francisca</option>
+      <option value="pt-BR-ThalitaMultilingualNeural">Thalita</option>
+    </select></div>
+    <div class="row">
+      <label>Velocidade <input type="range" id="vel" class="s" min="-30" max="50" value="0"></label>
+      <label>Tom <input type="range" id="tom" class="s" min="-20" max="20" value="0"></label>
+      <label>Volume <input type="range" id="vol" class="s" min="0" max="1.5" step="0.1" value="1"></label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="auto" class="s"> Conversa contínua</label>
+      <label><input type="checkbox" id="mic" class="s"> Gravar meu microfone</label>
+    </div>
+  </details>
+  </section>
+  <section class="aba" data-aba="evelyn">
+  <details open><summary>PNGs da Evelyn</summary>
+    <p style="font-size:13px;opacity:.8;margin:8px 0 0">Troque as imagens dela. Ao falar, o PNG de fala abre e fecha em sincronia com a voz; fora disso fica o neutro. Ficam salvos no aparelho. Use PNGs do mesmo tamanho para a troca ficar perfeita.</p>
+    <div class="row">
+      <img id="pvNeutro" class="pv" alt="neutro">
+      <label>Neutro <input type="file" id="pngN" accept="image/png,image/webp,image/*"></label>
+    </div>
+    <div class="row">
+      <img id="pvFalar" class="pv" alt="falando">
+      <label>Falando <input type="file" id="pngF" accept="image/png,image/webp,image/*"></label>
+    </div>
+    <div class="row">
+      <label>Sensibilidade da boca <input type="range" id="sens" class="s" min="3" max="100" value="30"></label>
+      <label>Segurar aberta (ms) <input type="range" id="hold" class="s" min="0" max="300" step="10" value="90"></label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="bob" class="s" checked> Balanço</label>
+      <button id="bPngPad">Voltar aos PNGs padrão</button>
+      <button id="bTesteBoca">Testar boca (3s)</button>
+    </div>
+  </details>
+
+  <details open><summary>Posição e tamanho dela</summary>
+    <p class="dica">Dica: arraste no vídeo com o dedo (escolha "Evelyn" em Arrastar) ou use dois dedos para aumentar e diminuir.</p>
+    <div class="row">
+      <label>Tamanho <input type="range" id="zoom" class="s" min="0.4" max="1.6" step="0.05" value="1"></label>
+      <button id="bCentra">Centralizar</button>
+    </div>
+  </details>
+  </section>
+  <section class="aba" data-aba="cenario">
+  <details open><summary>Formato e fundo</summary>
+    <div class="row">
+      <select id="fmt" class="s">
+        <option value="v">Vertical 9:16</option>
+        <option value="h">Horizontal 16:9</option>
+        <option value="q">Quadrado 1:1</option>
+      </select>
+      <label>Cor do fundo <input type="color" id="bgc" class="s" value="#1a1023"></label>
+    </div>
+    <div class="row"><input type="file" id="bgf" accept="image/*,video/*"><button id="bgx">Tirar fundo</button></div>
+    <p class="sub">Mexer no fundo</p>
+    <p class="dica">Escolha "Fundo" em Arrastar, logo abaixo do vídeo, para movê-lo com o dedo. Dois dedos aumentam e diminuem.</p>
+    <div class="row">
+      <label>Tamanho <input type="range" id="bgz" class="s" min="0.3" max="3" step="0.05" value="1"></label>
+      <button id="bBgCentra">Centralizar fundo</button>
+    </div>
+  </details>
+
+  <details open><summary>Imagem mostrada no vídeo</summary>
+    <div class="row">
+      <label>Tamanho <input type="range" id="fz" class="s" min="0.3" max="1" step="0.05" value="0.8"></label>
+      <select id="fp" class="s"><option value="a">Em cima</option><option value="m">No meio</option><option value="b">Embaixo</option></select>
+    </div>
+  </details>
+
+  <details open><summary>Efeitos e gravação</summary>
+    <div class="row">
+      <label><input type="checkbox" id="part" class="s"> Partículas</label>
+      <label><input type="checkbox" id="cnt" class="s" checked> Contagem 3-2-1</label>
+    </div>
+  </details>
+
+  <details open><summary>Cenas</summary>
+    <div class="row">
+      <input type="text" id="cnome" placeholder="Nome da cena, ex.: Cemitério" autocomplete="off">
+      <button class="main" id="bCena">Salvar cena atual</button>
+    </div>
+    <div class="row"><select id="cenaSel"></select><button id="bCenaDel">Apagar cena</button></div>
+    <p style="font-size:13px;opacity:.8;margin:8px 0 0">Uma cena guarda fundo (com posição e tamanho), cor, posição dela, tamanho, partículas e legenda. Os botões das cenas aparecem perto do botão de gravar.</p>
+  </details>
+  </section>
+  <section class="aba" data-aba="legenda">
+  <details open><summary>Legenda</summary>
+    <div class="row">
+      <label><input type="checkbox" id="leg" class="s" checked> Mostrar</label>
+      <select id="legm" class="s">
+        <option value="1">Palavra por palavra</option>
+        <option value="2">2 palavras por vez</option>
+        <option value="3">3 palavras por vez</option>
+        <option value="4">4 palavras por vez</option>
+        <option value="5">5 palavras por vez</option>
+        <option value="all">Frase inteira</option>
+      </select>
+      <button id="bTesteLeg">Testar legenda</button>
+    </div>
+
+    <p class="sub">Texto</p>
+    <div class="row">
+      <input type="text" id="fonte" class="s" list="fontes" value="Georgia" placeholder="Fonte (ex.: Cinzel, Bangers)">
+      <datalist id="fontes"><option value="Georgia"><option value="Impact"><option value="Cinzel"><option value="Bangers"><option value="Creepster"><option value="Metal Mania"><option value="UnifrakturCook"><option value="Pacifico"><option value="Permanent Marker"><option value="Montserrat"><option value="Anton"><option value="Bebas Neue"><option value="Oswald"><option value="Press Start 2P"><option value="Special Elite"></datalist>
+    </div>
+    <div class="row"><label>Ou arquivo de fonte <input type="file" id="fontef" accept=".ttf,.otf,.woff,.woff2"></label></div>
+    <div class="row">
+      <label>Cor <input type="color" id="legc" class="s" value="#ffffff"></label>
+      <label><input type="checkbox" id="neg" class="s" checked> Negrito</label>
+      <label><input type="checkbox" id="ita" class="s"> Itálico</label>
+      <label><input type="checkbox" id="maius" class="s"> MAIÚSCULAS</label>
+    </div>
+    <div class="row">
+      <label>Tamanho <input type="range" id="legt" class="s" min="16" max="160" value="64"></label>
+      <label>Espaço entre letras <input type="range" id="legesp" class="s" min="-3" max="20" value="0"></label>
+      <label>Altura da linha <input type="range" id="legh" class="s" min="0.9" max="2" step="0.05" value="1.25"></label>
+    </div>
+    <div class="row">
+      <label>Opacidade <input type="range" id="legop" class="s" min="10" max="100" value="100"></label>
+      <label>Inclinação <input type="range" id="legrot" class="s" min="-20" max="20" value="0"></label>
+    </div>
+
+    <p class="sub">Contorno</p>
+    <div class="row">
+      <label>Cor <input type="color" id="legk" class="s" value="#000000"></label>
+      <label>Espessura <input type="range" id="legw" class="s" min="0" max="30" value="10"></label>
+    </div>
+
+    <p class="sub">Brilho</p>
+    <div class="row">
+      <label><input type="checkbox" id="legg" class="s" checked> Ativar</label>
+      <label>Cor <input type="color" id="glc" class="s" value="#c77dff"></label>
+      <label>Intensidade <input type="range" id="gli" class="s" min="10" max="100" value="60"></label>
+    </div>
+
+    <p class="sub">Sombra</p>
+    <div class="row">
+      <label><input type="checkbox" id="som" class="s"> Ativar</label>
+      <label>Cor <input type="color" id="somc" class="s" value="#000000"></label>
+      <label>Desfoque <input type="range" id="somb" class="s" min="0" max="40" value="8"></label>
+      <label>Distância <input type="range" id="somd" class="s" min="0" max="30" value="6"></label>
+    </div>
+
+    <p class="sub">Caixa de fundo</p>
+    <div class="row">
+      <label><input type="checkbox" id="cxa" class="s"> Ativar</label>
+      <label>Cor <input type="color" id="cxac" class="s" value="#000000"></label>
+      <label>Opacidade <input type="range" id="cxao" class="s" min="0" max="100" value="55"></label>
+    </div>
+    <div class="row">
+      <label>Cantos <input type="range" id="cxar" class="s" min="0" max="60" value="18"></label>
+      <label>Margem <input type="range" id="cxap" class="s" min="0" max="80" value="18"></label>
+    </div>
+
+    <p class="sub">Destaque e animação</p>
+    <div class="row">
+      <label><input type="checkbox" id="lhl" class="s" checked> Destacar palavra atual</label>
+      <label>Cor <input type="color" id="lhc" class="s" value="#ffd84d"></label>
+      <label>Aumentar <input type="range" id="lhz" class="s" min="1" max="1.5" step="0.05" value="1"></label>
+    </div>
+    <div class="row">
+      <select id="lan" class="s">
+        <option value="pop">Animação: pop</option>
+        <option value="fade">Animação: surgir</option>
+        <option value="subir">Animação: subir</option>
+        <option value="tremer">Animação: tremer</option>
+        <option value="nenhuma">Sem animação</option>
+      </select>
+      <label>Duração (ms) <input type="range" id="land" class="s" min="60" max="500" step="10" value="160"></label>
+    </div>
+
+    <p class="sub">Posição</p>
+    <div class="row">
+      <select id="legp">
+        <option value="">Posição rápida...</option>
+        <option value="b">Embaixo</option><option value="m">No meio</option><option value="a">Em cima</option>
+      </select>
+      <label>Vertical <input type="range" id="legy" class="s" min="3" max="97" value="82"></label>
+      <label>Horizontal <input type="range" id="legx" class="s" min="-40" max="40" value="0"></label>
+      <label>Largura máx. <input type="range" id="legl" class="s" min="30" max="100" value="88"></label>
+    </div>
+    <div class="row"><button id="bLegRes">Restaurar legenda padrão</button></div>
+  </details>
+  </section>
+  <section class="aba" data-aba="roteiro">
+  <details open><summary>Roteiro</summary>
+    <textarea id="rp" class="s" style="min-height:60px" placeholder="Ideia do vídeo, ex.: reaja a uma tier list de frutas, sendo sarcástica"></textarea>
+    <div class="row">
+      <label>Quantas falas <input type="number" id="rn" class="s" value="8" min="1" max="30"></label>
+      <button class="main" id="bGera">Gerar falas</button>
+    </div>
+    <textarea id="rot" class="s" placeholder="As falas aparecem aqui, uma por linha. Você pode editar."></textarea>
+    <div class="row">
+      <select id="rmodo" class="s">
+        <option value="ler">Ela lê as linhas</option>
+        <option value="reagir">Ela reage a cada linha</option>
+      </select>
+      <label>Pausa (s) <input type="number" id="pausa" class="s" value="1" min="0" step="0.5"></label>
+      <button class="main" id="bRot">Começar roteiro</button>
+    </div>
+  </details>
+  </section>
+  <section class="aba" data-aba="cerebro">
+  <details open><summary>Cérebro</summary>
+    <div class="row">
+      <select id="ia" class="s"><option value="gemini">Gemini</option><option value="groq">Groq</option></select>
+      <label>Máx. tokens <input type="number" id="mx" class="s" value="150" min="30" max="800"></label>
+    </div>
+    <textarea id="per" class="s" placeholder="Persona (vazio usa o evelyn_persona_video.txt)"></textarea>
+  </details>
+  </section>
+
+  <div id="log"></div>
+</div>
+<audio id="au"></audio>
+
+<script>
+const $ = id => document.getElementById(id), cv = $('cv'), cx = cv.getContext('2d');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const log = t => { const d = document.createElement('div'); d.textContent = t; $('log').prepend(d); };
+
+// Para adicionar expressões, coloque o PNG na pasta e inclua aqui.
+const EXPR = { neutro: 'neutro.png', falar: 'falar.png' };
+const IMG = {};
+for (const k in EXPR) { IMG[k] = new Image(); IMG[k].src = EXPR[k]; }
+
+let ac, an, dest, buf, gVoz, gMic = null, micStream, rec, chunks = [], wl = null, tmr = null;
+let falando = false, leg = null, legId = 0, ocupado = false, cancel = false, cont = 0, mudo = false, sr = null;
+let bg = null, drag = null, foto = null;
+const hist = [];
+
+// ---------- configurações salvas ----------
+let S = {}; try { S = JSON.parse(localStorage.getItem('ev') || '{}'); } catch (e) {}
+const salvar = () => { try { localStorage.setItem('ev', JSON.stringify(S)); } catch (e) {} };
+document.querySelectorAll('.s').forEach(e => {
+  const p = e.type === 'checkbox' ? 'checked' : 'value';
+  if (e.id in S) e[p] = S[e.id];
+  e.addEventListener('change', () => { S[e.id] = e[p]; salvar(); });
+});
+let px = S.px || 0, py = S.py || 0, bpx = S.bpx || 0, bpy = S.bpy || 0, W = 720, H = 1280;
+const FORM = { v: [720, 1280], h: [1280, 720], q: [960, 960] };
+function formato() { [W, H] = FORM[$('fmt').value]; cv.width = W; cv.height = H; }
+formato(); $('fmt').addEventListener('change', formato);
+
+// ---------- áudio ----------
+function initAudio() {
+  if (ac) { ac.resume(); return; }
+  ac = new AudioContext();
+  an = ac.createAnalyser(); an.fftSize = 512; buf = new Uint8Array(an.fftSize);
+  dest = ac.createMediaStreamDestination();
+  gVoz = ac.createGain(); gVoz.gain.value = $('vol').value;
+  const s = ac.createMediaElementSource($('au'));
+  s.connect(gVoz); gVoz.connect(an); an.connect(ac.destination); an.connect(dest);
+}
+$('vol').addEventListener('input', () => { if (gVoz) gVoz.gain.value = $('vol').value; });
+function volume() {
+  an.getByteTimeDomainData(buf);
+  let s = 0; for (const v of buf) { const d = (v - 128) / 128; s += d * d; }
+  return Math.sqrt(s / buf.length);
+}
+
+// ---------- desenho ----------
+const P = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 3, v: 0.02 + Math.random() * 0.06 }));
+const ok = i => i && i.complete && i.naturalWidth > 0;
+const hexA = (h, a) => {
+  const n = parseInt(h.slice(1), 16);
+  return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+};
+// legenda: palavras com tempos proporcionais ao tamanho de cada uma
+function criarLeg(txt, fonte) {
+  const w = txt.split(/\s+/).filter(Boolean), cum = []; let tot = 0;
+  for (const p of w) {
+    cum.push(tot);
+    tot += p.length + 1 + (/[.!?…]["')]*$/.test(p) ? 4 : /[,;:—-]$/.test(p) ? 2 : 0);
+  }
+  return { id: ++legId, w, cum, total: tot, est: Math.max(1, w.length * 0.38), fonte, t0: performance.now() };
+}
+const easeBack = k => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+let lastKey = '', tKey = 0, bocaOn = false, bocaT = 0, testeBocaAte = 0;
+function desenharLegenda(t) {
+  if (!$('leg').checked || !leg || !leg.w.length) return;
+  const n = leg.w.length;
+  let prog;
+  if (leg.fonte === 'teste') {
+    const d = leg.est; prog = (((performance.now() - leg.t0) / 1000) % (d + 0.8)) / d;
+  } else {
+    const au = $('au'), d = isFinite(au.duration) && au.duration > 0 ? au.duration : leg.est;
+    prog = au.currentTime / d;
+  }
+  const pw = Math.min(0.9999, Math.max(0, prog)) * leg.total;
+  let cur = 0; while (cur < n - 1 && leg.cum[cur + 1] <= pw) cur++;
+  const modo = $('legm').value, N = modo === 'all' ? n : +modo;
+  const g = Math.floor(cur / N), a = g * N, b = Math.min(n, a + N);
+  const up = $('maius').checked;
+  const ws = leg.w.slice(a, b).map(s => up ? s.toUpperCase() : s);
+
+  const tam = +$('legt').value, lh = tam * +$('legh').value, esp = +$('legesp').value;
+  const hl = $('lhl').checked && N > 1, hz = +$('lhz').value;
+  cx.font = ($('ita').checked ? 'italic ' : '') + (neg() ? 'bold ' : '') + tam + 'px ' + (GEN.includes(fam) ? fam : '"' + fam + '"') + ', Georgia, serif';
+  cx.letterSpacing = esp + 'px';
+  cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
+  const maxW = W * $('legl').value / 100, sp = cx.measureText(' ').width + esp;
+  const medida = ws.map(s => cx.measureText(s).width);
+  const linhas = []; let L = { i: [], w: 0 };
+  ws.forEach((s, i) => {
+    const w = medida[i];
+    if (L.i.length && L.w + sp + w > maxW) { linhas.push(L); L = { i: [], w: 0 }; }
+    L.w += (L.i.length ? sp : 0) + w; L.i.push(i);
+  });
+  linhas.push(L);
+  const H2 = linhas.length * lh, bw = Math.max(...linhas.map(l => l.w));
+
+  const key = leg.id + ':' + g;
+  if (key !== lastKey) { lastKey = key; tKey = t; }
+  const k = Math.min(1, (t - tKey) / +$('land').value), an_ = $('lan').value;
+  let sc = 1, al = 1, dx = 0, dy = 0;
+  if (an_ === 'pop') sc = 0.55 + 0.45 * easeBack(k);
+  else if (an_ === 'fade') al = k;
+  else if (an_ === 'subir') { al = k; dy = (1 - k) * tam * 0.7; }
+  else if (an_ === 'tremer') dx = Math.sin(t / 25) * (1 - k) * tam * 0.18;
+
+  cx.save();
+  cx.globalAlpha = $('legop').value / 100 * al;
+  cx.translate(W / 2 + W * $('legx').value / 100 + dx, H * $('legy').value / 100 + dy);
+  cx.rotate($('legrot').value * Math.PI / 180); cx.scale(sc, sc);
+
+  if ($('cxa').checked) {
+    const pd = +$('cxap').value;
+    cx.fillStyle = hexA($('cxac').value, $('cxao').value / 100);
+    cx.beginPath(); cx.roundRect(-bw / 2 - pd, -H2 / 2 - pd * 0.6, bw + pd * 2, H2 + pd * 1.2, +$('cxar').value); cx.fill();
+  }
+  const sw = +$('legw').value, gl = $('legg').checked, som = $('som').checked;
+  linhas.forEach((ln, li) => {
+    let x = -ln.w / 2; const y = -H2 / 2 + lh * (li + 0.5);
+    ln.i.forEach(i => {
+      const s = ws[i], isCur = a + i === cur, big = isCur && hl && hz !== 1;
+      cx.save();
+      if (big) { cx.translate(x + medida[i] / 2, y); cx.scale(hz, hz); cx.translate(-medida[i] / 2, 0); }
+      const px_ = big ? 0 : x, py_ = big ? 0 : y;
+      const cor = isCur && hl ? $('lhc').value : $('legc').value;
+      if (gl) {
+        cx.shadowColor = $('glc').value; cx.fillStyle = $('glc').value;
+        for (let q = 1; q <= 3; q++) { cx.shadowBlur = tam * $('gli').value / 100 * 0.6 * q; cx.fillText(s, px_, py_); }
+        cx.shadowBlur = 0; cx.shadowColor = 'transparent';
+      }
+      if (som) {
+        cx.shadowColor = $('somc').value; cx.shadowBlur = +$('somb').value; cx.shadowOffsetY = +$('somd').value;
+        cx.fillStyle = sw > 0 ? $('legk').value : cor;
+        if (sw > 0) { cx.lineWidth = sw; cx.strokeStyle = $('legk').value; cx.strokeText(s, px_, py_); } else cx.fillText(s, px_, py_);
+        cx.shadowBlur = 0; cx.shadowOffsetY = 0; cx.shadowColor = 'transparent';
+      }
+      if (sw > 0) { cx.lineWidth = sw; cx.strokeStyle = $('legk').value; cx.strokeText(s, px_, py_); }
+      cx.fillStyle = cor; cx.fillText(s, px_, py_);
+      cx.restore();
+      x += medida[i] + sp;
+    });
+  });
+  cx.restore(); cx.letterSpacing = '0px';
+}
+let ult = 0;
+function frame(t) {
+  const dt = (t - ult) / 1000; ult = t;
+  cx.fillStyle = $('bgc').value; cx.fillRect(0, 0, W, H);
+  if (bg) {
+    const bw = bg.videoWidth || bg.width, bh = bg.videoHeight || bg.height;
+    if (bw) { const r = Math.max(W / bw, H / bh) * $('bgz').value; cx.drawImage(bg, (W - bw * r) / 2 + bpx, (H - bh * r) / 2 + bpy, bw * r, bh * r); }
+  }
+  if ($('part').checked) {
+    cx.fillStyle = 'rgba(190,140,255,.55)';
+    for (const p of P) {
+      p.y -= p.v * dt; if (p.y < 0) { p.y = 1; p.x = Math.random(); }
+      cx.beginPath(); cx.arc(p.x * W + Math.sin(t / 900 + p.x * 9) * 12, p.y * H, p.r, 0, 7); cx.fill();
+    }
+  }
+  const v = falando && an ? volume() : 0;
+  // boca sincronizada com o volume da voz, com histerese para não piscar
+  if (v > +$('sens').value / 1000) { bocaOn = true; bocaT = t; }
+  else if (t - bocaT > +$('hold').value) bocaOn = false;
+  const teste = t < testeBocaAte && Math.floor(t / 180) % 2 === 0;
+  const abre = (falando && bocaOn) || teste;
+  const ref = ok(IMG.neutro) ? IMG.neutro : IMG.falar;
+  const im = abre && ok(IMG.falar) ? IMG.falar : ok(IMG.neutro) ? IMG.neutro : null;
+  if (im && ok(ref)) {
+    // escala sempre pela imagem neutra, assim os dois PNGs ficam alinhados
+    const e = Math.min(W * 0.95 / ref.naturalWidth, H * 0.8 / ref.naturalHeight) * $('zoom').value;
+    const w = im.naturalWidth * e, h = im.naturalHeight * e;
+    const bob = $('bob').checked ? Math.sin(t / 700) * 4 - (abre ? Math.min(v * 120, 14) : 0) : 0;
+    cx.drawImage(im, (W - w) / 2 + px, H - h + 20 + bob + py, w, h);
+  }
+  if (foto && $('imv').checked) {
+    const fz = +$('fz').value, k = Math.min(W * fz / foto.width, H * fz * 0.5 / foto.height);
+    const w = foto.width * k, h = foto.height * k, x = (W - w) / 2, pf = $('fp').value;
+    const y = pf === 'a' ? H * 0.05 : pf === 'm' ? (H - h) / 2 : H - h - H * 0.12;
+    cx.save(); cx.beginPath(); cx.roundRect(x, y, w, h, 18); cx.clip(); cx.drawImage(foto, x, y, w, h); cx.restore();
+    cx.save(); cx.beginPath(); cx.roundRect(x, y, w, h, 18);
+    cx.shadowColor = $('glc').value; cx.shadowBlur = 24; cx.strokeStyle = $('glc').value; cx.lineWidth = 6; cx.stroke(); cx.restore();
+  }
+  desenharLegenda(t);
+  if (cont) { cx.font = 'bold 220px Georgia, serif'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillStyle = '#fff'; cx.fillText(cont, W / 2, H / 2); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// fonte da legenda: nome do Google Fonts (precisa de internet) ou arquivo do celular
+const GEN = ['serif', 'sans-serif', 'monospace', 'cursive'], LOCAL = [...GEN, 'Georgia', 'Impact', 'Arial'];
+let fam = 'Georgia';
+const neg = () => $('neg').checked;
+async function carregarFonte() {
+  const n = ($('fonte').value || '').trim() || 'Georgia';
+  if (!LOCAL.includes(n)) {
+    const id = 'gf-' + n.replace(/\W/g, '');
+    if (!document.getElementById(id)) {
+      const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet';
+      l.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(n).replace(/%20/g, '+') + '&display=swap';
+      document.head.appendChild(l);
+    }
+    try { await document.fonts.load('34px "' + n + '"'); } catch (e) {}
+  }
+  fam = n;
+}
+$('fonte').addEventListener('change', carregarFonte); carregarFonte();
+$('fontef').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const n = 'Arq' + Date.now(), ff = new FontFace(n, await f.arrayBuffer());
+    await ff.load(); document.fonts.add(ff); fam = n;
+    $('fonte').value = f.name.replace(/\.\w+$/, ''); log('Fonte carregada: ' + f.name);
+  } catch (err) { log('Fonte inválida: ' + err.message); }
+};
+
+// mover com o dedo: arrastar move, dois dedos mudam o tamanho (alvo: Evelyn ou fundo)
+let alvo = 'evelyn'; const ptrs = new Map(); let pinch = null;
+document.querySelectorAll('#alvo button').forEach(b => b.onclick = () => {
+  alvo = b.dataset.alvo;
+  document.querySelectorAll('#alvo button').forEach(x => x.classList.toggle('ativa', x === b));
+});
+const posAlvo = () => alvo === 'fundo' ? [bpx, bpy] : [px, py];
+const distPtrs = () => { const p = [...ptrs.values()]; return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1; };
+cv.onpointerdown = e => {
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, p: posAlvo() };
+  else if (ptrs.size === 2) { drag = null; pinch = { d: distPtrs(), z: +$(alvo === 'fundo' ? 'bgz' : 'zoom').value }; }
+};
+cv.onpointermove = e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && ptrs.size === 2) {
+    const el = $(alvo === 'fundo' ? 'bgz' : 'zoom');
+    el.value = Math.min(+el.max, Math.max(+el.min, pinch.z * distPtrs() / pinch.d)); S[el.id] = el.value;
+  } else if (drag) {
+    const k = W / cv.clientWidth, nx = drag.p[0] + (e.clientX - drag.x) * k, ny = drag.p[1] + (e.clientY - drag.y) * k;
+    if (alvo === 'fundo') { bpx = nx; bpy = ny; } else { px = nx; py = ny; }
+  }
+};
+cv.onpointerup = cv.onpointercancel = e => {
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch = null;
+  S.px = px; S.py = py; S.bpx = bpx; S.bpy = bpy; salvar(); drag = null;
+};
+$('bCentra').onclick = () => { px = py = 0; S.px = S.py = 0; salvar(); };
+$('bBgCentra').onclick = () => { bpx = bpy = 0; S.bpx = S.bpy = 0; $('bgz').value = 1; S.bgz = '1'; salvar(); };
+
+// abas do painel
+function abrirAba(n) {
+  if (!document.querySelector('.aba[data-aba="' + n + '"]')) n = 'conversa';
+  document.querySelectorAll('.aba').forEach(x => x.classList.toggle('ativa', x.dataset.aba === n));
+  document.querySelectorAll('.abas button').forEach(x => x.classList.toggle('ativa', x.dataset.aba === n));
+  S.aba = n; salvar();
+}
+document.querySelectorAll('.abas button').forEach(b => b.onclick = () => abrirAba(b.dataset.aba));
+abrirAba(S.aba || 'conversa');
+
+// ---------- fundos salvos no celular (IndexedDB) ----------
+const DB = new Promise((res, rej) => {
+  const q = indexedDB.open('evelyn', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('f');
+  q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+});
+const dbp = async (modo, fn) => {
+  const db = await DB;
+  return new Promise((res, rej) => {
+    const tx = db.transaction('f', modo), r = fn(tx.objectStore('f'));
+    tx.oncomplete = () => res(r.result); tx.onerror = () => rej(tx.error);
+  });
+};
+const fPut = (k, v) => dbp('readwrite', s => s.put(v, k));
+const fGet = k => dbp('readonly', s => s.get(k));
+const fDel = k => dbp('readwrite', s => s.delete(k));
+let fundoId = null, cenaAtual = '';
+function mostrarFundo(f) {
+  const u = URL.createObjectURL(f);
+  if (f.type.startsWith('video')) {
+    const v = document.createElement('video'); v.src = u; v.loop = v.muted = v.playsInline = true; v.play(); bg = v;
+  } else { const i = new Image(); i.onload = () => bg = i; i.src = u; }
+}
+async function carregarFundo(id) {
+  fundoId = id || null; S.fundoId = fundoId; salvar();
+  if (!id) { bg = null; return; }
+  try { const f = await fGet(id); if (f) mostrarFundo(f); } catch (e) { log('Fundo: ' + e.message); }
+}
+$('bgf').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const id = 'f' + Date.now();
+  try { await fPut(id, f); } catch (err) { log('Não consegui guardar o fundo: ' + err.message); }
+  mostrarFundo(f); fundoId = id; S.fundoId = id; salvar(); $('bgf').value = '';
+};
+$('bgx').onclick = () => carregarFundo(null);
+carregarFundo(S.fundoId);
+
+// ---------- PNGs da Evelyn (neutro e falando), salvos no aparelho ----------
+const PV = { neutro: 'pvNeutro', falar: 'pvFalar' };
+function aplicarPng(k, src) {
+  $(PV[k]).src = src;
+  const i = new Image();
+  i.onload = () => { IMG[k] = i; };
+  i.onerror = () => log('Não consegui abrir o PNG de ' + k + '.');
+  i.src = src;
+}
+async function carregarPngs() {
+  for (const k in PV) {
+    let f = null;
+    try { f = await fGet('png_' + k); } catch (e) {}
+    aplicarPng(k, f ? URL.createObjectURL(f) : EXPR[k]);
+  }
+}
+async function trocarPng(k, f) {
+  if (!f) return;
+  if (!f.type.startsWith('image')) { log('Escolha uma imagem (PNG).'); return; }
+  try { await fPut('png_' + k, f); } catch (e) { log('Não consegui guardar o PNG: ' + e.message); }
+  aplicarPng(k, URL.createObjectURL(f));
+  log('PNG ' + (k === 'falar' ? 'de fala' : 'neutro') + ' trocado.');
+}
+$('pngN').onchange = async e => { await trocarPng('neutro', e.target.files[0]); e.target.value = ''; };
+$('pngF').onchange = async e => { await trocarPng('falar', e.target.files[0]); e.target.value = ''; };
+$('bPngPad').onclick = async () => {
+  for (const k in PV) { try { await fDel('png_' + k); } catch (e) {} aplicarPng(k, EXPR[k]); }
+  log('PNGs padrão restaurados.');
+};
+$('bTesteBoca').onclick = () => { testeBocaAte = performance.now() + 3000; };
+carregarPngs();
+
+// ---------- legenda: atalhos ----------
+$('legp').onchange = () => {
+  const v = { b: 82, m: 50, a: 12 }[$('legp').value];
+  if (v != null) { $('legy').value = v; S.legy = v; salvar(); }
+  $('legp').value = '';
+};
+$('bTesteLeg').onclick = () => {
+  if (leg && leg.fonte === 'teste') { leg = null; return; }
+  if (falando) return;
+  $('leg').checked = true; S.leg = true; salvar();
+  leg = criarLeg('Assim fica a sua legenda, palavra por palavra, do jeito que você personalizar.', 'teste');
+};
+$('bLegRes').onclick = () => {
+  LEGCAMPOS.forEach(id => {
+    const e = $(id);
+    if (e.type === 'checkbox') { e.checked = e.defaultChecked; S[id] = e.checked; }
+    else if (e.tagName === 'SELECT') { e.selectedIndex = 0; S[id] = e.value; }
+    else { e.value = e.defaultValue; S[id] = e.value; }
+  });
+  salvar(); carregarFonte(); log('Legenda restaurada ao padrão.');
+};
+
+// ---------- cenas ----------
+const LEGCAMPOS = ['leg', 'legm', 'legc', 'legt', 'legesp', 'legh', 'legop', 'legrot', 'legk', 'legw', 'legg', 'glc', 'gli',
+  'som', 'somc', 'somb', 'somd', 'cxa', 'cxac', 'cxao', 'cxar', 'cxap', 'lhl', 'lhc', 'lhz', 'lan', 'land',
+  'legy', 'legx', 'legl', 'fonte', 'neg', 'ita', 'maius'];
+const CAMPOS = ['bgc', 'zoom', 'bgz', 'part', ...LEGCAMPOS];
+function renderCenas() {
+  $('cenas').innerHTML = ''; $('cenaSel').innerHTML = '';
+  Object.keys(S.cenas || {}).forEach(n => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (n === cenaAtual ? ' ativa' : ''); b.textContent = n; b.onclick = () => abrirCena(n);
+    $('cenas').appendChild(b);
+    const o = document.createElement('option'); o.value = o.textContent = n; $('cenaSel').appendChild(o);
+  });
+}
+function salvarCena() {
+  const nome = $('cnome').value.trim();
+  if (!nome) { log('Dê um nome à cena.'); return; }
+  const c = { px, py, bpx, bpy, fundo: fundoId };
+  CAMPOS.forEach(id => c[id] = $(id).type === 'checkbox' ? $(id).checked : $(id).value);
+  S.cenas = S.cenas || {}; S.cenas[nome] = c; salvar(); cenaAtual = nome; renderCenas();
+  log('Cena salva: ' + nome); $('cnome').value = '';
+}
+async function abrirCena(nome) {
+  const c = (S.cenas || {})[nome]; if (!c) return;
+  if (!('legy' in c) && c.legp) c.legy = { b: 82, m: 50, a: 12 }[c.legp] || 82; // cenas antigas
+  CAMPOS.forEach(id => {
+    if (!(id in c)) return; // campo novo que a cena antiga não tinha: mantém o atual
+    const e = $(id), p = e.type === 'checkbox' ? 'checked' : 'value';
+    e[p] = c[id]; S[id] = c[id];
+  });
+  px = c.px; py = c.py; bpx = c.bpx || 0; bpy = c.bpy || 0; S.px = px; S.py = py; S.bpx = bpx; S.bpy = bpy; salvar();
+  cenaAtual = nome; renderCenas(); carregarFonte();
+  await carregarFundo(c.fundo);
+}
+async function apagarCena() {
+  const n = $('cenaSel').value; if (!n || !S.cenas[n]) return;
+  const f = S.cenas[n].fundo; delete S.cenas[n]; if (cenaAtual === n) cenaAtual = ''; salvar();
+  if (f && f !== fundoId && !Object.values(S.cenas).some(c => c.fundo === f)) { try { await fDel(f); } catch (e) {} }
+  renderCenas(); log('Cena apagada: ' + n);
+}
+$('bCena').onclick = salvarCena; $('bCenaDel').onclick = apagarCena;
+renderCenas();
+$('bLimpo').onclick = () => {
+  document.body.classList.toggle('limpo');
+  $('bLimpo').textContent = document.body.classList.contains('limpo') ? 'Mostrar controles' : 'Modo limpo';
+};
+
+// ---------- fala e chat ----------
+async function falar(txt) {
+  initAudio();
+  const sg = n => (n >= 0 ? '+' : '') + n;
+  const url0 = '/tts?text=' + encodeURIComponent(txt) + '&voz=' + $('voz').value +
+    '&rate=' + encodeURIComponent(sg($('vel').value) + '%') + '&pitch=' + encodeURIComponent(sg($('tom').value) + 'Hz');
+  const r = await fetch(url0);
+  if (!r.ok) throw new Error('voz: ' + await r.text());
+  const url = URL.createObjectURL(await r.blob());
+  const au = $('au'); au.src = url; leg = criarLeg(txt, 'audio');
+  try {
+    falando = true;
+    const fim = new Promise(res => au.onended = res);
+    await au.play(); await fim;
+  } finally { falando = false; leg = null; URL.revokeObjectURL(url); }
+}
+async function enviar(txt, semAuto, rotulo, img) {
+  txt = (txt || '').trim();
+  if (!txt || ocupado) return;
+  ocupado = true; cancel = false; initAudio(); let ok = false;
+  log(rotulo ? 'Direção: ' + rotulo : 'Você: ' + txt); hist.push({ role: 'user', content: img ? '[Mostrei uma imagem] ' + txt : txt }); if (!rotulo) $('txt').value = '';
+  try {
+    const h = hist.slice(-10); while (h.length && h[0].role !== 'user') h.shift();
+    const r = await fetch('/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mensagens: h, persona: $('per').value, contexto: $('ctx').value, ia: $('ia').value, max: +$('mx').value || 150, imagem: img }) });
+    if (!r.ok) throw new Error(await r.text());
+    const { texto } = await r.json();
+    hist.push({ role: 'assistant', content: texto }); log('Evelyn: ' + texto);
+    await falar(texto); ok = true;
+  } catch (e) { log('Erro: ' + e.message); }
+  ocupado = false;
+  if (ok && !semAuto && $('auto').checked) ouvir();
+}
+$('bEnv').onclick = () => enviar($('txt').value);
+$('txt').onkeydown = e => { if (e.key === 'Enter') enviar($('txt').value); };
+$('bLer').onclick = async () => {
+  const t = $('txt').value.trim(); if (!t || ocupado) return;
+  ocupado = true; cancel = false;
+  try { await falar(t); } catch (e) { log('Erro: ' + e.message); }
+  ocupado = false;
+};
+$('bPara').onclick = () => { cancel = true; const a = $('au'); a.pause(); a.dispatchEvent(new Event('ended')); };
+$('bLimpa').onclick = () => { hist.length = 0; log('Conversa limpa.'); };
+
+$('bRot').onclick = async () => {
+  const ls = $('rot').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!ls.length || ocupado) return;
+  cancel = false;
+  for (const l of ls) {
+    if (cancel) break;
+    if ($('rmodo').value === 'ler') {
+      ocupado = true;
+      try { await falar(l); } catch (e) { log('Erro: ' + e.message); ocupado = false; break; }
+      ocupado = false;
+    } else await enviar(l, true);
+    await sleep(($('pausa').value || 0) * 1000);
+  }
+};
+
+$('bGera').onclick = async () => {
+  const ideia = $('rp').value.trim(), n = Math.max(1, Math.min(30, +$('rn').value || 8));
+  if (!ideia) { log('Escreva a ideia do vídeo primeiro.'); return; }
+  const bt = $('bGera'); bt.disabled = true; bt.textContent = 'Gerando...';
+  try {
+    const pedido = 'Escreva exatamente ' + n + ' falas para um vídeo, na sua personalidade, sobre: ' + ideia +
+      '. Cada fala com 1 a 2 frases curtas. Uma fala por linha, sem numeração, sem marcadores e sem linhas em branco.';
+    const r = await fetch('/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mensagens: [{ role: 'user', content: pedido }], persona: $('per').value, contexto: $('ctx').value, ia: $('ia').value,
+        max: Math.min(1500, n * 80 + 150), roteiro: true }) });
+    if (!r.ok) throw new Error(await r.text());
+    const { texto } = await r.json();
+    const ls = texto.split('\n').map(l => l.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean);
+    $('rot').value = ls.join('\n'); S.rot = $('rot').value; salvar(); ri = 0; $('prog').textContent = '';
+    log('Roteiro gerado com ' + ls.length + ' falas. Edite se quiser e toque em Começar roteiro.');
+  } catch (e) { log('Erro: ' + e.message); }
+  bt.disabled = false; bt.textContent = 'Gerar falas';
+};
+
+// ---------- imagens ----------
+function reduzir(f, max = 768) {
+  return new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => {
+      const k = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement('canvas');
+      c.width = Math.round(i.width * k); c.height = Math.round(i.height * k);
+      c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+      res({ b64: c.toDataURL('image/jpeg', 0.8).split(',')[1], img: i });
+    };
+    i.onerror = () => rej(new Error('Imagem inválida'));
+    i.src = URL.createObjectURL(f);
+  });
+}
+$('bImg').onclick = () => $('imgf').click();
+$('imgf').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; $('imgf').value = '';
+  try {
+    const { b64, img } = await reduzir(f); foto = img;
+    if (!$('imo').checked) return;
+    if (ocupado) { log('A imagem entrou, mas ela está falando. Toque em Parar fala e mostre de novo.'); return; }
+    const d = $('dir').value.trim(); $('dir').value = '';
+    enviar('Olhe esta imagem e comente em voz alta, na sua personalidade e dentro do contexto do vídeo.' + (d ? ' ' + d : ''), false, null, b64);
+  } catch (err) { log('Imagem: ' + err.message); }
+};
+$('bImgX').onclick = () => { foto = null; };
+
+// ---------- conduzir enquanto grava ----------
+let ri = 0;
+function dirigir(txt) {
+  txt = (txt || '').trim(); if (!txt) return;
+  if (ocupado) { log('Espere ela terminar ou toque em Parar fala.'); return; }
+  enviar('Direção de cena (não cite, não comente e não agradeça por esta direção; apenas siga na sua próxima fala): ' + txt, false, txt);
+  $('dir').value = '';
+}
+$('bDir').onclick = () => dirigir($('dir').value);
+$('dir').onkeydown = e => { if (e.key === 'Enter') dirigir($('dir').value); };
+$('bProx').onclick = async () => {
+  const ls = $('rot').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!ls.length) { log('O roteiro está vazio.'); return; }
+  if (ocupado) { log('Espere ela terminar ou toque em Parar fala.'); return; }
+  if (ri >= ls.length) { log('O roteiro acabou. Toque em Do início para repetir.'); return; }
+  const l = ls[ri++]; $('prog').textContent = ri + '/' + ls.length;
+  if ($('rmodo').value === 'ler') {
+    ocupado = true; cancel = false;
+    try { await falar(l); } catch (e) { log('Erro: ' + e.message); }
+    ocupado = false;
+  } else await enviar(l, true);
+};
+$('bIni').onclick = () => { ri = 0; $('prog').textContent = ''; };
+
+// ---------- voz do usuário e mute ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function ouvir() {
+  if (!SR) { log('Este navegador não tem reconhecimento de voz. Use o Chrome.'); return; }
+  if (mudo) { log('Mic mutado. Toque em Mic mutado para ligar.'); return; }
+  if (sr) return;
+  const r = new SR(); r.lang = 'pt-BR'; sr = r;
+  r.onresult = e => enviar(e.results[0][0].transcript);
+  r.onerror = e => log('Microfone: ' + e.error);
+  r.onend = () => { sr = null; $('bMic').classList.remove('on'); };
+  $('bMic').classList.add('on'); r.start();
+}
+$('bMic').onclick = () => { initAudio(); ouvir(); };
+$('bMute').onclick = () => {
+  mudo = !mudo;
+  $('bMute').textContent = mudo ? 'Mic mutado' : 'Mic ligado';
+  $('bMute').classList.toggle('on', mudo);
+  if (gMic) gMic.gain.value = mudo ? 0 : 1;
+  if (mudo && sr) sr.abort();
+  if (!mudo && $('auto').checked && !ocupado && !falando) ouvir();
+};
+
+// ---------- gravação ----------
+$('bRec').onclick = async () => {
+  if (cont) return;
+  if (rec && rec.state !== 'inactive') { rec.stop(); return; }
+  initAudio();
+  if ($('mic').checked) {
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      gMic = ac.createGain(); gMic.gain.value = mudo ? 0 : 1;
+      ac.createMediaStreamSource(micStream).connect(gMic); gMic.connect(dest);
+    } catch (e) { log('Microfone: ' + e.message); }
+  }
+  if ($('cnt').checked) { for (let i = 3; i > 0; i--) { cont = i; await sleep(1000); } cont = 0; }
+  try { wl = await navigator.wakeLock.request('screen'); } catch (e) {}
+  const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const tipo = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  rec = new MediaRecorder(stream, tipo ? { mimeType: tipo, videoBitsPerSecond: 6e6 } : {});
+  chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => {
+    clearInterval(tmr);
+    if (wl) { wl.release(); wl = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    gMic = null; $('fmt').disabled = false;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType }));
+    a.download = 'evelyn_' + Date.now() + (rec.mimeType.includes('mp4') ? '.mp4' : '.webm');
+    a.click();
+    $('bRec').textContent = 'Gravar'; $('bRec').classList.remove('on');
+    log('Vídeo salvo em Downloads.');
+  };
+  rec.start(1000); $('fmt').disabled = true; $('bRec').classList.add('on');
+  const t0 = Date.now();
+  tmr = setInterval(() => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    $('bRec').textContent = 'Parar ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }, 500);
+};
+</script>
+</body>
+</html>
+

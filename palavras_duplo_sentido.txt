@@ -1,0 +1,37 @@
+# Evelyn Clipe Finder - palavras de duplo sentido
+# Uma por linha. Acento e maiúscula não importam. Pode colocar emotes/emojis.
+# [leve]   = insinuação leve
+# [medio]  = bem sugestivo
+# [pesado] = pesado demais (o programa marca o clipe pra você decidir/cortar)
+# Linhas com # são comentários. Edite à vontade.
+
+[leve]
+pensei besteira
+pensou besteira
+sem maldade
+safado
+safada
+duplo sentido
+ata
+ei ei
+🤨
+😏
+
+[medio]
+pervertido
+pervertida
+hentai
+nsfw
+ecchi
+horny
+tarado
+
+[pesado]
+cu
+buceta
+pau
+rola
+xereca
+mama
+pica
+
